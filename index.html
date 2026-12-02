@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    :root{--navy:#153b63;--blue:#2469a6;--bg:#f3f6fa;--line:#dce4ed;--text:#1d2938;--muted:#687789;--green:#16845d}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Arial,sans-serif;color:var(--text)}
+    .top{background:linear-gradient(115deg,#123657,#236da5);color:#fff;padding:28px 20px}
+    .wrap{max-width:1180px;margin:auto}.eyebrow{font-size:12px;letter-spacing:1.5px;opacity:.8}
+    h1{font-size:26px;margin:8px 0}.subtitle{font-size:14px;opacity:.85}
+    main{max-width:1180px;margin:22px auto;padding:0 16px}
+    .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:18px}
+    .stat,.panel{background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 2px 8px #172b4308}
+    .stat{padding:17px 19px}.stat-label{color:var(--muted);font-size:13px}.stat-num{font-size:27px;font-weight:700;margin-top:7px;color:var(--navy)}
+    .panel{padding:20px;margin-bottom:18px}.panel h2{font-size:17px;margin:0 0 15px}
+    .filters{display:grid;grid-template-columns:2fr 1fr 1fr 1.2fr auto;gap:11px;align-items:end}
+    label{display:block;font-size:12px;font-weight:700;color:#536276;margin-bottom:6px}
+    input,select,textarea{width:100%;border:1px solid #ccd6e1;border-radius:8px;padding:11px;font:14px Arial;background:#fff;color:var(--text)}
+    input:focus,select:focus,textarea:focus{outline:2px solid #b8d8f3;border-color:var(--blue)}
+    button{border:0;border-radius:8px;padding:11px 17px;background:var(--blue);color:#fff;font-weight:700;cursor:pointer}
+    button.secondary{background:#e9eff5;color:#29435e}button:disabled{opacity:.55;cursor:wait}
+    .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+    .tab{background:#e8eef5;color:#36516c}.tab.active{background:var(--navy);color:#fff}
+    .result-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+    .count{font-size:13px;color:var(--muted)}.count strong{font-size:20px;color:var(--navy)}
+    .table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:850px}
+    th{text-align:left;background:#f1f5f9;color:#506176;font-size:12px;padding:12px 10px}
+    td{padding:13px 10px;border-bottom:1px solid #e8edf2;font-size:13px;vertical-align:top}
+    .docno{font-weight:700;color:#214f7b;white-space:nowrap}.date{white-space:nowrap;color:#526274}
+    .excerpt{min-width:260px;line-height:1.45}.tag{display:inline-block;padding:5px 8px;border-radius:20px;font-size:11px;background:#eaf2fb;color:#245e91;white-space:nowrap}
+    .tag.issued{background:#e6f4ed;color:#16704f}.action{white-space:nowrap}
+    .action button{font-size:12px;padding:8px 10px}.empty,.loading{padding:32px;text-align:center;color:var(--muted)}
+    .hint{font-size:12px;color:var(--muted);line-height:1.5;margin-top:12px}
+    .modal{display:none;position:fixed;inset:0;background:#10243b80;z-index:5;align-items:center;justify-content:center;padding:16px}
+    .modal.show{display:flex}.dialog{background:#fff;border-radius:13px;padding:22px;width:min(480px,100%);box-shadow:0 12px 40px #0003}
+    .dialog h3{margin:0 0 8px}.dialog p{font-size:13px;color:var(--muted);line-height:1.5}
+    .dialog .field{margin:13px 0}.dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+    #message{font-size:13px;margin-top:12px;line-height:1.5}
+    @media(max-width:800px){.filters{grid-template-columns:1fr 1fr}.filters .keyword{grid-column:1/-1}.filters button{width:100%}}
+    @media(max-width:520px){.stats{grid-template-columns:1fr 1fr}.stats .stat:last-child{grid-column:1/-1}h1{font-size:21px}.panel{padding:15px}}
+  </style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="eyebrow">HỆ THỐNG QUẢN LÝ TÀI LIỆU</div>
+  <h1>TRA CỨU VĂN BẢN</h1>
+  <div class="subtitle">Tra cứu văn bản nghiệp vụ và văn bản đã phát hành</div>
+</div></header>
+<main>
+  <section class="stats">
+    <div class="stat"><div class="stat-label">Văn bản nghiệp vụ</div><div class="stat-num" id="countInternal">—</div></div>
+    <div class="stat"><div class="stat-label">Văn bản đã phát hành</div><div class="stat-num" id="countIssued">—</div></div>
+    <div class="stat"><div class="stat-label">Tổng số văn bản</div><div class="stat-num" id="countAll">—</div></div>
+  </section>
+  <section class="panel">
+    <h2>Điều kiện tra cứu</h2>
+    <div class="filters">
+      <div class="keyword"><label for="keyword">TỪ KHÓA</label><input id="keyword" placeholder="Nhập từ khóa trong trích yếu, số ký hiệu..."></div>
+      <div><label for="from">TỪ NGÀY</label><input type="date" id="from"></div>
+      <div><label for="to">ĐẾN NGÀY</label><input type="date" id="to"></div>
+      <div><label for="group">NHÓM VĂN BẢN</label><select id="group"><option>Tất cả</option><option>Văn bản nghiệp vụ</option><option>Văn bản đã phát hành</option></select></div>
+      <button id="searchBtn" onclick="search()">Tra cứu</button>
+    </div>
+    <div class="hint">Có thể nhập một phần từ khóa. Hệ thống tìm trong số, ký hiệu, trích yếu, từ khóa và cơ quan ban hành; không phân biệt chữ hoa, chữ thường và dấu tiếng Việt.</div>
+  </section>
+  <section class="panel">
+    <div class="result-head"><h2 style="margin:0">Kết quả tra cứu</h2><div class="count">Tìm thấy <strong id="resultCount">0</strong> văn bản</div></div>
+    <div class="tabs">
+      <button class="tab active" data-group="Tất cả" onclick="setTab(this)">Tất cả</button>
+      <button class="tab" data-group="Văn bản nghiệp vụ" onclick="setTab(this)">Văn bản nghiệp vụ</button>
+      <button class="tab" data-group="Văn bản đã phát hành" onclick="setTab(this)">Văn bản đã phát hành</button>
+    </div>
+    <div id="results" class="loading">Đang tải dữ liệu...</div>
+  </section>
+</main>
+
+<div class="modal" id="requestModal">
+  <div class="dialog">
+    <h3>Yêu cầu quyền truy cập văn bản</h3>
+    <p id="requestDoc"></p>
+    <div class="field"><label for="requestEmail">EMAIL CÔNG VỤ / EMAIL ĐƯỢC CƠ QUAN CHẤP NHẬN</label><input id="requestEmail" type="email" placeholder="name@example.com"></div>
+    <div class="field"><label for="requestPurpose">MỤC ĐÍCH KHAI THÁC</label><textarea id="requestPurpose" rows="3" placeholder="Nêu ngắn gọn mục đích cần sử dụng văn bản"></textarea></div>
+    <div id="message"></div>
+    <div class="dialog-actions"><button class="secondary" onclick="closeModal()">Đóng</button><button id="checkAccess" class="secondary" onclick="checkAccessStatus()">Kiểm tra quyền</button><button id="sendRequest" onclick="sendAccessRequest()">Gửi yêu cầu</button></div>
+  </div>
+</div>
+
+<script>
+let allRecords = [];
+let currentRecord = null;
+let activeGroup = 'Tất cả';
+
+function init() {
+  google.script.run.withSuccessHandler(data => {
+    allRecords = data.records || [];
+    document.getElementById('countInternal').textContent = data.counts.nghiepVu;
+    document.getElementById('countIssued').textContent = data.counts.phatHanh;
+    document.getElementById('countAll').textContent = data.counts.total;
+    render(allRecords);
+  }).withFailureHandler(showError).getInitialData();
+}
+function setTab(btn) {
+  document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+  btn.classList.add('active');
+  activeGroup = btn.dataset.group;
+  document.getElementById('group').value = activeGroup;
+  search();
+}
+function search() {
+  activeGroup = document.getElementById('group').value;
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x.dataset.group === activeGroup));
+  const filters = {
+    keyword: document.getElementById('keyword').value,
+    from: document.getElementById('from').value,
+    to: document.getElementById('to').value,
+    group: activeGroup
+  };
+  const btn = document.getElementById('searchBtn');
+  btn.disabled = true; btn.textContent = 'Đang tìm...';
+  google.script.run.withSuccessHandler(data => {
+    btn.disabled = false; btn.textContent = 'Tra cứu';
+    document.getElementById('resultCount').textContent = data.counts.total;
+    render(data.records);
+  }).withFailureHandler(err => {
+    btn.disabled = false; btn.textContent = 'Tra cứu'; showError(err);
+  }).searchDocuments(filters);
+}
+function render(records) {
+  document.getElementById('resultCount').textContent = records.length;
+  if (!records.length) {
+    document.getElementById('results').innerHTML = '<div class="empty">Không tìm thấy văn bản phù hợp.</div>'; return;
+  }
+  const rows = records.map(r => {
+    const issued = r.nhom === 'Văn bản đã phát hành';
+    const action = issued
+      ? `<button onclick="openRequest('${esc(r.maVanBan)}','${esc(r.fileId)}','${esc(r.trichYeu)}','${esc(r.fileUrl)}')">Kiểm tra quyền / Yêu cầu</button>`
+      : `<button onclick="openFile('${esc(r.fileUrl)}','${esc(r.fileId)}')">Xem tệp</button>`;
+    return `<tr>
+      <td><span class="docno">${esc(r.soKyHieu || r.maVanBan)}</span></td>
+      <td class="date">${esc(r.ngayBanHanh)}</td>
+      <td>${esc(r.coQuan)}</td>
+      <td class="excerpt"><strong>${esc(r.trichYeu)}</strong>${r.tuKhoa ? `<div class="hint">Từ khóa: ${esc(r.tuKhoa)}</div>` : ''}</td>
+      <td><span class="tag ${issued ? 'issued' : ''}">${issued ? 'Đã phát hành' : 'Nghiệp vụ'}</span></td>
+      <td class="action">${action}</td>
+    </tr>`;
+  }).join('');
+  document.getElementById('results').innerHTML = `<div class="table-wrap"><table>
+    <thead><tr><th>SỐ, KÝ HIỆU</th><th>NGÀY BAN HÀNH</th><th>CƠ QUAN BAN HÀNH</th><th>TRÍCH YẾU / NỘI DUNG</th><th>NHÓM</th><th>THAO TÁC</th></tr></thead>
+    <tbody>${rows}</tbody></table></div>`;
+}
+function openFile(url, fileId) {
+  if (url) window.open(url, '_blank', 'noopener');
+  else if (fileId) window.open('https://drive.google.com/open?id=' + encodeURIComponent(fileId), '_blank', 'noopener');
+  else alert('Văn bản chưa được cập nhật tệp đính kèm.');
+}
+function openRequest(ma, fileId, title, fileUrl) {
+  currentRecord = {maVanBan:ma, fileId:fileId, fileUrl:fileUrl};
+  document.getElementById('requestDoc').textContent = ma + ' – ' + title;
+  document.getElementById('requestEmail').value = '';
+  document.getElementById('requestPurpose').value = '';
+  document.getElementById('message').textContent = '';
+  document.getElementById('requestModal').classList.add('show');
+}
+function closeModal(){document.getElementById('requestModal').classList.remove('show')}
+function checkAccessStatus() {
+  if (!currentRecord) return;
+  const email = document.getElementById('requestEmail').value.trim();
+  const message = document.getElementById('message');
+  if (!email) { message.style.color = '#b42318'; message.textContent = 'Nhập email đã được cấp quyền để kiểm tra.'; return; }
+  const btn = document.getElementById('checkAccess');
+  btn.disabled = true; btn.textContent = 'Đang kiểm tra...';
+  google.script.run.withSuccessHandler(res => {
+    btn.disabled = false; btn.textContent = 'Kiểm tra quyền';
+    if (res.approved) {
+      message.style.color = '#16704f';
+      message.textContent = 'Yêu cầu đã được duyệt. Hệ thống sẽ mở tệp; quyền xem thực tế vẫn do Google Drive kiểm soát.';
+      const url = currentRecord.fileUrl || ('https://drive.google.com/open?id=' + encodeURIComponent(currentRecord.fileId));
+      window.open(url, '_blank', 'noopener');
+    } else {
+      message.style.color = '#9a6700';
+      message.textContent = 'Chưa tìm thấy trạng thái Đã duyệt cho email này. Bạn có thể gửi yêu cầu truy cập.';
+    }
+  }).withFailureHandler(err => {
+    btn.disabled = false; btn.textContent = 'Kiểm tra quyền';
+    message.style.color = '#b42318'; message.textContent = err.message || String(err);
+  }).checkDocumentApproval({email:email, maVanBan:currentRecord.maVanBan, fileId:currentRecord.fileId});
+}
+function sendAccessRequest() {
+  if (!currentRecord) return;
+  const btn = document.getElementById('sendRequest');
+  btn.disabled = true; btn.textContent = 'Đang gửi...';
+  const payload = {
+    ...currentRecord,
+    email: document.getElementById('requestEmail').value,
+    purpose: document.getElementById('requestPurpose').value
+  };
+  google.script.run.withSuccessHandler(res => {
+    document.getElementById('message').style.color = '#16704f';
+    document.getElementById('message').textContent = res.message;
+    btn.disabled = false; btn.textContent = 'Gửi yêu cầu';
+  }).withFailureHandler(err => {
+    document.getElementById('message').style.color = '#b42318';
+    document.getElementById('message').textContent = err.message || String(err);
+    btn.disabled = false; btn.textContent = 'Gửi yêu cầu';
+  }).requestDocumentAccess(payload);
+}
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function showError(err) {
+  document.getElementById('results').innerHTML = '<div class="empty">Không thể tải dữ liệu. Kiểm tra quyền truy cập Google Sheets và cấu hình Apps Script.<br>' + esc(err.message || err) + '</div>';
+}
+document.getElementById('keyword').addEventListener('keydown', e => { if (e.key === 'Enter') search(); });
+init();
+</script>
+</body>
+</html>
