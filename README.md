@@ -47,7 +47,7 @@ Cột G `FILE_ID` được bổ sung để website xem nội dung trực tiếp.
 ## 5. Cách sử dụng
 
 - Tra cứu: công khai, nhập một hoặc nhiều từ khóa. Hệ thống bỏ dấu, không phân biệt hoa thường và yêu cầu mọi từ khóa nhập vào đều xuất hiện trong phần số hiệu/loại/trích yếu (không cần liền nhau hoặc đúng thứ tự).
-- Tải file: đăng nhập bằng `UPLOAD_PASSWORD`, chọn file rồi tải lên. Hệ thống tạo phiên tải trực tiếp lên Drive, sau đó ghi dòng dữ liệu vào Sheets.
+- Tải file: khu vực tải lên hiển thị ngay trên trang. Kéo/thả file vào khung tải lên sẽ tự động bắt đầu tải nếu đã đăng nhập quản trị; nếu chưa đăng nhập, website yêu cầu đăng nhập rồi tự tiếp tục tải. Có thể nhấn “CHỌN FILE TẢI LÊN” để chọn file thủ công. Hệ thống tạo phiên tải trực tiếp lên Drive, sau đó ghi dòng dữ liệu vào Sheets.
 - Xem trực tiếp: PDF hiển thị trong khung xem trước trên website thông qua API proxy. DOC/DOCX vẫn lưu được; trình duyệt có thể không hiển thị trực tiếp các định dạng này.
 - Kết xuất: nút Excel đọc dữ liệu trực tiếp từ Google Sheets.
 
