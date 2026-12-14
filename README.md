@@ -1,176 +1,59 @@
-const CONFIG = {
-  SPREADSHEET_ID: '14pjdlcolgGN5IsOF-bjbUNbBgWq5jzVX5iW6APYKvfA',
-  DRIVE_FOLDER_ID: '1PsstzHr2IW6WwMuqYU470WUwsCDrJWof',
-  DATA_SHEET: 'DanhMucVanBan',
-  REQUEST_SHEET: 'YeuCauTruyCap',
-  // Có thể khai báo email quản trị để nhận thông báo yêu cầu truy cập.
-  ADMIN_EMAIL: ''
-};
+# Hệ thống tra cứu và quản lý văn bản
 
-function doGet() {
-  return HtmlService.createHtmlOutputFromFile('Index')
-    .setTitle('Tra cứu văn bản')
-    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
-}
+Ứng dụng Vercel + GitHub + Google Drive + Google Sheets. Giao diện tìm kiếm công khai; tải file lên được bảo vệ bằng mật khẩu quản trị.
 
-function getInitialData() {
-  const ss = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
-  const sh = ss.getSheetByName(CONFIG.DATA_SHEET);
-  if (!sh || sh.getLastRow() < 2) {
-    return { records: [], counts: { nghiepVu: 0, phatHanh: 0, total: 0 } };
-  }
+## 1. Chuẩn bị Google
 
-  const values = sh.getDataRange().getDisplayValues();
-  const headers = values.shift().map(h => String(h).trim());
-  const records = values.map((row, index) => {
-    const obj = {};
-    headers.forEach((h, i) => obj[h] = row[i] || '');
-    return normalizeRecord_(obj, index + 2);
-  }).filter(r => r.maVanBan && r.nhom && r.trichYeu);
+1. Tạo Google Cloud Project, bật **Google Drive API** và **Google Sheets API**.
+2. Tạo Service Account và tải khóa JSON.
+3. Chia sẻ thư mục Drive đích với email `client_email` của Service Account, quyền **Editor**.
+4. Chia sẻ Google Spreadsheet với cùng email, quyền **Editor**.
+5. Giữ nguyên hai ID hiện có trong `.env.example` nếu đó đúng là thư mục và bảng tính muốn sử dụng. Có thể thay ID trong biến môi trường Vercel.
+6. Tên file phải theo cấu trúc `YY.MM.DD_MÃ LOẠI SỐ HIỆU_TRÍCH YẾU.pdf`, ví dụ `26.06.01_BM 09a_Báo cáo sơ bộ 6 tháng.pdf`.
 
-  const counts = {
-    nghiepVu: records.filter(r => r.nhom === 'Văn bản nghiệp vụ').length,
-    phatHanh: records.filter(r => r.nhom === 'Văn bản đã phát hành').length,
-    total: records.length
-  };
-  return { records, counts };
-}
+## 2. Cấu hình Vercel Environment Variables
 
-function normalizeRecord_(o, rowNumber) {
-  return {
-    rowNumber,
-    maVanBan: String(o['Mã văn bản'] || '').trim(),
-    nhom: String(o['Nhóm văn bản'] || '').trim(),
-    soKyHieu: String(o['Số, ký hiệu'] || '').trim(),
-    ngayBanHanh: String(o['Ngày ban hành'] || '').trim(),
-    coQuan: String(o['Cơ quan ban hành'] || '').trim(),
-    trichYeu: String(o['Trích yếu'] || '').trim(),
-    tuKhoa: String(o['Từ khóa'] || '').trim(),
-    loaiVanBan: String(o['Loại văn bản'] || '').trim(),
-    fileId: String(o['File ID'] || '').trim(),
-    fileUrl: String(o['Link tệp'] || '').trim(),
-    ghiChu: String(o['Ghi chú'] || '').trim(),
-    trangThai: String(o['Trạng thái'] || 'Đang sử dụng').trim()
-  };
-}
+Tạo các biến sau trong Project Settings → Environment Variables:
 
-function searchDocuments(filters) {
-  const data = getInitialData();
-  const keyword = normalizeText_(filters.keyword || '');
-  const group = filters.group || 'Tất cả';
-  const from = parseDateInput_(filters.from);
-  const to = parseDateInput_(filters.to);
+- `GOOGLE_SERVICE_ACCOUNT_BASE64`: nội dung JSON khóa Service Account được mã hóa Base64 một dòng.
+- `GOOGLE_DRIVE_FOLDER_ID`: ID thư mục Drive.
+- `GOOGLE_SPREADSHEET_ID`: ID Google Sheets.
+- `GOOGLE_SHEET_NAME`: tên tab trong bảng tính; để trống sẽ dùng tab đầu tiên (nếu tab đầu tiên không tên `Sheet1`, hãy điền đúng tên tab).
+- `UPLOAD_PASSWORD`: mật khẩu quản trị tải file.
+- `SESSION_SECRET`: chuỗi bí mật ngẫu nhiên dài, khác mật khẩu quản trị.
+- `MAX_UPLOAD_BYTES`: tùy chọn, mặc định 26214400 (25 MB).
 
-  const results = data.records.filter(r => {
-    if (r.trangThai.toLowerCase() === 'ngừng sử dụng') return false;
-    if (group !== 'Tất cả' && r.nhom !== group) return false;
+Trên Windows PowerShell, mã hóa JSON thành Base64:
 
-    const searchable = normalizeText_([
-      r.soKyHieu, r.coQuan, r.trichYeu, r.noiDung, r.tuKhoa, r.loaiVanBan, r.ghiChu
-    ].join(' '));
-    if (keyword && !searchable.includes(keyword)) return false;
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("service-account.json"))
+```
 
-    const d = parseVietnameseDate_(r.ngayBanHanh);
-    if (from && (!d || d < from)) return false;
-    if (to && (!d || d > to)) return false;
-    return true;
-  });
+Dán kết quả vào `GOOGLE_SERVICE_ACCOUNT_BASE64`. Không đưa file JSON khóa lên GitHub.
 
-  return {
-    records: results,
-    counts: {
-      total: results.length,
-      nghiepVu: results.filter(r => r.nhom === 'Văn bản nghiệp vụ').length,
-      phatHanh: results.filter(r => r.nhom === 'Văn bản đã phát hành').length
-    }
-  };
-}
+## 3. Đưa lên GitHub và Vercel
 
-function requestDocumentAccess(payload) {
-  const email = String(payload.email || '').trim().toLowerCase();
-  const purpose = String(payload.purpose || '').trim();
-  const maVanBan = String(payload.maVanBan || '').trim();
-  const fileId = String(payload.fileId || '').trim();
+1. Tải toàn bộ thư mục dự án lên một GitHub repository.
+2. Vào Vercel → Add New → Project → Import Git Repository.
+3. Framework Preset: Other; Build Command và Output Directory để mặc định/trống.
+4. Thêm Environment Variables như mục 2.
+5. Deploy. Mỗi lần push code lên nhánh đã kết nối, Vercel tự triển khai lại.
 
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    throw new Error('Vui lòng nhập địa chỉ email hợp lệ.');
-  }
-  if (!maVanBan || !fileId) throw new Error('Không xác định được văn bản cần yêu cầu truy cập.');
-  if (!purpose) throw new Error('Vui lòng nêu mục đích khai thác văn bản.');
+## 4. Cấu trúc Google Sheets
 
-  const ss = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
-  let sh = ss.getSheetByName(CONFIG.REQUEST_SHEET);
-  if (!sh) {
-    sh = ss.insertSheet(CONFIG.REQUEST_SHEET);
-    sh.appendRow(['Thời gian yêu cầu', 'Email người yêu cầu', 'Mã văn bản', 'File ID', 'Mục đích', 'Trạng thái', 'Người xử lý', 'Thời gian xử lý', 'Ghi chú xử lý']);
-  }
+Hệ thống sử dụng các cột: `STT | TÊN VĂN BẢN | LOẠI VĂN BẢN | TRÍCH YẾU NỘI DUNG | NGÀY PHÁT HÀNH | LINK ĐÍNH KÈM | FILE_ID`.
+Cột G `FILE_ID` được bổ sung để website xem nội dung trực tiếp. Không xóa hoặc đổi thứ tự các cột A:G.
 
-  const values = sh.getDataRange().getDisplayValues();
-  for (let i = 1; i < values.length; i++) {
-    const row = values[i];
-    if (String(row[1]).trim().toLowerCase() === email &&
-        String(row[2]).trim() === maVanBan &&
-        String(row[5]).trim() === 'Chờ duyệt') {
-      return { success: true, message: 'Yêu cầu của bạn đã được ghi nhận trước đó và đang chờ xử lý.' };
-    }
-  }
+## 5. Cách sử dụng
 
-  sh.appendRow([new Date(), email, maVanBan, fileId, purpose, 'Chờ duyệt', '', '', '']);
+- Tra cứu: công khai, nhập một hoặc nhiều từ khóa. Hệ thống bỏ dấu, không phân biệt hoa thường và yêu cầu mọi từ khóa nhập vào đều xuất hiện trong phần số hiệu/loại/trích yếu (không cần liền nhau hoặc đúng thứ tự).
+- Tải file: đăng nhập bằng `UPLOAD_PASSWORD`, chọn file rồi tải lên. Hệ thống tạo phiên tải trực tiếp lên Drive, sau đó ghi dòng dữ liệu vào Sheets.
+- Xem trực tiếp: PDF hiển thị trong khung xem trước trên website thông qua API proxy. DOC/DOCX vẫn lưu được; trình duyệt có thể không hiển thị trực tiếp các định dạng này.
+- Kết xuất: nút Excel đọc dữ liệu trực tiếp từ Google Sheets.
 
-  if (CONFIG.ADMIN_EMAIL) {
-    MailApp.sendEmail({
-      to: CONFIG.ADMIN_EMAIL,
-      subject: 'Yêu cầu truy cập văn bản: ' + maVanBan,
-      body: 'Email: ' + email + '\nMã văn bản: ' + maVanBan +
-            '\nFile ID: ' + fileId + '\nMục đích: ' + purpose +
-            '\nVui lòng kiểm tra sheet ' + CONFIG.REQUEST_SHEET + ' để xử lý.'
-    });
-  }
-  return { success: true, message: 'Đã gửi yêu cầu truy cập. Cơ quan quản lý sẽ xem xét và phản hồi theo quy trình nội bộ.' };
-}
+## Lưu ý triển khai
 
-function checkDocumentApproval(payload) {
-  const email = String(payload.email || '').trim().toLowerCase();
-  const maVanBan = String(payload.maVanBan || '').trim();
-  const fileId = String(payload.fileId || '').trim();
-  if (!email || !maVanBan || !fileId) return { approved: false };
-
-  const ss = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
-  const sh = ss.getSheetByName(CONFIG.REQUEST_SHEET);
-  if (!sh || sh.getLastRow() < 2) return { approved: false };
-
-  const rows = sh.getDataRange().getDisplayValues();
-  for (let i = rows.length - 1; i >= 1; i--) {
-    const r = rows[i];
-    if (String(r[1]).trim().toLowerCase() === email &&
-        String(r[2]).trim() === maVanBan &&
-        String(r[3]).trim() === fileId &&
-        String(r[5]).trim() === 'Đã duyệt') {
-      return { approved: true };
-    }
-  }
-  return { approved: false };
-}
-
-function normalizeText_(s) {
-  return String(s).toLowerCase().normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd').replace(/Đ/g, 'd')
-    .replace(/\s+/g, ' ').trim();
-}
-
-function parseDateInput_(s) {
-  if (!s) return null;
-  const p = String(s).split('-').map(Number);
-  if (p.length !== 3) return null;
-  return new Date(p[0], p[1] - 1, p[2], 0, 0, 0, 0);
-}
-
-function parseVietnameseDate_(s) {
-  if (!s) return null;
-  const m = String(s).match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
-  if (m) return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), 0, 0, 0, 0);
-  const iso = String(s).match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
-  if (iso) return new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]), 0, 0, 0, 0);
-  return null;
-}
+- Đây là mã nguồn khung triển khai; cần cấu hình đúng Service Account, quyền chia sẻ, ID và tên tab trước khi chạy.
+- Upload dùng Google Drive resumable upload trực tiếp từ trình duyệt để tránh giới hạn body của Vercel Functions. Nếu trình duyệt hoặc chính sách mạng chặn CORS tới Google Drive, cần chuyển sang cơ chế upload qua dịch vụ trung gian hỗ trợ resumable upload.
+- Chức năng preview proxy không công khai link Drive trên giao diện xem; tuy nhiên API preview là endpoint công khai theo file ID. Chỉ đưa lên thư mục các văn bản được phép công khai. Nếu tài liệu nội bộ/hạn chế truy cập, cần bổ sung phân quyền người xem.
+- Vercel Function có giới hạn thời gian và giới hạn phản hồi; danh mục rất lớn có thể cần phân trang hoặc xuất bất đồng bộ.
