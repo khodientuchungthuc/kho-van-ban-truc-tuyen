@@ -1,58 +1,72 @@
-[README.md](https://github.com/user-attachments/files/36356327/README.md)
-# Hệ thống tra cứu và quản lý văn bản
+[README.md](https://github.com/user-attachments/files/36357852/README.md)
+# Hệ thống tra cứu văn bản – Vercel + Google Apps Script Upload Gateway
 
-Ứng dụng Vercel + GitHub + Google Drive + Google Sheets. Giao diện tra cứu và tải file lên đều công khai; không yêu cầu đăng nhập.
+Website vẫn chạy trên Vercel. Riêng việc tải file được chuyển sang Google Apps Script (GAS), chạy bằng quyền của tài khoản Google triển khai Web App. File được lưu vào thư mục Drive có sẵn và thông tin được ghi vào bảng tính có sẵn.
 
-## 1. Chuẩn bị Google
+## 1. Đích lưu trữ được giữ nguyên
 
-1. Tạo Google Cloud Project, bật **Google Drive API** và **Google Sheets API**.
-2. Tạo Service Account và tải khóa JSON.
-3. Chia sẻ thư mục Drive đích với email `client_email` của Service Account, quyền **Editor**.
-4. Chia sẻ Google Spreadsheet với cùng email, quyền **Editor**.
-5. Ứng dụng đã tích hợp sẵn ID thư mục Drive mặc định `1PsstzHr2IW6WwMuqYU470WUwsCDrJWof`; vì vậy có thể bỏ trống `GOOGLE_DRIVE_FOLDER_ID`. Nếu muốn dùng thư mục khác, khai báo biến này trên Vercel để ghi đè.
-6. Tên file phải theo cấu trúc `YY.MM.DD_MÃ LOẠI SỐ HIỆU_TRÍCH YẾU.pdf`, ví dụ `26.06.01_BM 09a_Báo cáo sơ bộ 6 tháng.pdf`.
+- Google Drive folder ID: `1PsstzHr2IW6WwMuqYU470WUwsCDrJWof`
+- Google Spreadsheet ID: `14pjdlcolgGN5IsOF-bjbUNbBgWq5jzVX5iW6APYKvfA`
+- Mặc định dùng tab đầu tiên trong Sheets. Nếu muốn chọn tab cụ thể, điền `SHEET_NAME` trong `apps-script/Code.gs`.
 
-## 2. Cấu hình Vercel Environment Variables
+## 2. Triển khai Google Apps Script
 
-Tạo các biến sau trong Project Settings → Environment Variables:
+1. Đăng nhập đúng tài khoản Google đang có quyền chỉnh sửa thư mục Drive và bảng tính Sheets.
+2. Mở `https://script.google.com/` → **New project**.
+3. Đặt tên dự án, ví dụ `Cong-tiep-nhan-van-ban`.
+4. Xóa nội dung mặc định trong `Code.gs`, sao chép toàn bộ nội dung file `apps-script/Code.gs` của gói này và dán vào trình soạn thảo Apps Script.
+5. Kiểm tra hai ID trong đối tượng `CONFIG` ở đầu file đúng với Drive/Sheets hiện có. Hai ID trong gói đã được điền sẵn.
+6. Nếu tab dữ liệu không phải tab đầu tiên, điền đúng tên tab vào `SHEET_NAME`.
+7. Nhấn **Save**.
+8. Chọn hàm `authorizeAccess_` trên thanh công cụ rồi nhấn **Run**. Google yêu cầu cấp quyền; chọn tài khoản, xem xét quyền và cho phép truy cập Drive/Sheets. Nếu Google hiện cảnh báo ứng dụng chưa xác minh do đây là script riêng, chỉ tiếp tục nếu bạn tự tạo và tin cậy dự án này.
+9. Chọn **Deploy → New deployment**.
+10. Nhấn biểu tượng bánh răng, chọn **Web app**.
+11. Description: `Cong tiep nhan tai van ban`.
+12. Execute as: **Me** (tài khoản của bạn).
+13. Who has access: **Anyone** (nếu chính sách Google Workspace cho phép). Đây là điều kiện để người truy cập website không cần đăng nhập Google vẫn gửi file.
+14. Nhấn **Deploy**, hoàn tất bước cấp quyền nếu được hỏi.
+15. Sao chép URL Web App kết thúc bằng `/exec`. Không dùng URL `/dev`.
 
-- `GOOGLE_SERVICE_ACCOUNT_BASE64`: nội dung JSON khóa Service Account được mã hóa Base64 một dòng.
-- `GOOGLE_DRIVE_FOLDER_ID`: ID thư mục Drive (không bắt buộc nếu dùng thư mục mặc định đã tích hợp trong mã nguồn).
-- `GOOGLE_SPREADSHEET_ID`: ID Google Sheets.
-- `GOOGLE_SHEET_NAME`: tên tab trong bảng tính; để trống sẽ dùng tab đầu tiên (nếu tab đầu tiên không tên `Sheet1`, hãy điền đúng tên tab).
-- `MAX_UPLOAD_BYTES`: tùy chọn, mặc định 26214400 (25 MB).
+Mở URL `/exec` trong tab mới. Nếu thấy dòng `Upload gateway is running.` thì Web App đã được triển khai.
 
-Trên Windows PowerShell, mã hóa JSON thành Base64:
+## 3. Cấu hình Vercel
 
-```powershell
-[Convert]::ToBase64String([IO.File]::ReadAllBytes("service-account.json"))
-```
+1. Vào Vercel → Project đang chạy website → **Settings → Environment Variables**.
+2. Thêm biến:
+   - Key: `GOOGLE_APPS_SCRIPT_URL`
+   - Value: URL Web App `/exec` vừa sao chép.
+   - Environment: chọn Production; chọn thêm Preview/Development nếu sử dụng.
+3. Kiểm tra `MAX_UPLOAD_BYTES` nếu đang có. Đặt `10485760` tương ứng 10 MB hoặc xóa biến để dùng mặc định 10 MB. Không đặt cao hơn nếu chưa thử nghiệm giới hạn Apps Script.
+4. Nhấn Save, vào **Deployments → Redeploy** deployment Production mới nhất.
 
-Dán kết quả vào `GOOGLE_SERVICE_ACCOUNT_BASE64`. Không đưa file JSON khóa lên GitHub.
+## 4. Cách tải file
 
-## 3. Đưa lên GitHub và Vercel
+- Chọn hoặc kéo thả file trên website.
+- Tên file theo cấu trúc `YY.MM.DD_MÃ LOẠI SỐ HIỆU_TRÍCH YẾU.pdf`.
+- Ví dụ: `26.12.09_QĐ 8233_UBTP quyết định phê duyệt đề án.pdf`.
+- Mặc định nhận PDF, DOC, DOCX; giới hạn 10 MB/file.
+- Trình duyệt mã hóa file thành Base64 và gửi bằng form POST đến Apps Script trong iframe ẩn. Không cần CORS và không gửi nội dung file qua Vercel Function.
+- Apps Script lưu file vào thư mục Drive và thêm một dòng vào Sheets.
 
-1. Tải toàn bộ thư mục dự án lên một GitHub repository.
-2. Vào Vercel → Add New → Project → Import Git Repository.
-3. Framework Preset: Other; Build Command và Output Directory để mặc định/trống.
-4. Thêm Environment Variables như mục 2.
-5. Deploy. Mỗi lần push code lên nhánh đã kết nối, Vercel tự triển khai lại.
+## 5. Cấu trúc Google Sheets
 
-## 4. Cấu trúc Google Sheets
+Các cột được sử dụng: `STT | TÊN VĂN BẢN | LOẠI VĂN BẢN | TRÍCH YẾU NỘI DUNG | NGÀY PHÁT HÀNH | LINK ĐÍNH KÈM | FILE_ID`.
 
-Hệ thống sử dụng các cột: `STT | TÊN VĂN BẢN | LOẠI VĂN BẢN | TRÍCH YẾU NỘI DUNG | NGÀY PHÁT HÀNH | LINK ĐÍNH KÈM | FILE_ID`.
-Cột G `FILE_ID` được bổ sung để website xem nội dung trực tiếp. Không xóa hoặc đổi thứ tự các cột A:G.
+`FILE_ID` nằm ở cột G để website nhận diện file. Nếu bảng tính đã có các cột A:F, script chỉ bổ sung tiêu đề G1 nếu cần; không tạo bảng tính mới.
 
-## 5. Cách sử dụng
+## 6. Quan trọng: phần nào còn cần Service Account?
 
-- Tra cứu: công khai, nhập một hoặc nhiều từ khóa. Hệ thống bỏ dấu, không phân biệt hoa thường và yêu cầu mọi từ khóa nhập vào đều xuất hiện trong phần số hiệu/loại/trích yếu (không cần liền nhau hoặc đúng thứ tự).
-- Tải file: không cần đăng nhập. Kéo/thả file vào khung tải lên để bắt đầu hoặc nhấn “CHỌN FILE TẢI LÊN” rồi nhấn nút tải. Hệ thống chỉ nhận PDF, DOC, DOCX; kiểm tra cấu trúc tên file, giới hạn dung lượng, tải vào đúng thư mục Drive đã cấu hình, sau đó đọc lại tên file từ Drive để tạo dòng danh mục trong Sheets. Bất kỳ ai truy cập website đều có thể gửi file lên, vì vậy chỉ dùng khi chấp nhận upload công khai.
-- Xem trực tiếp: PDF hiển thị trong khung xem trước trên website thông qua API proxy. DOC/DOCX vẫn lưu được; trình duyệt có thể không hiển thị trực tiếp các định dạng này.
-- Kết xuất: nút Excel đọc dữ liệu trực tiếp từ Google Sheets.
+Phương án B chỉ thay thế cơ chế **tải file và ghi dòng mới vào Sheets** bằng Apps Script. Các API hiện tại `/api/search`, `/api/preview` và `/api/export` vẫn dùng `GOOGLE_SERVICE_ACCOUNT_BASE64` trong `lib/google.js`.
 
-## Lưu ý triển khai
+Vì vậy:
+- Nếu chỉ kiểm tra chức năng tải file, có thể thử sau khi cấu hình `GOOGLE_APPS_SCRIPT_URL`.
+- Muốn tìm kiếm, xem trước PDF và xuất Excel tiếp tục hoạt động trên website, vẫn phải cấu hình Service Account hợp lệ trên Vercel và chia sẻ Drive/Sheets cho email Service Account.
+- Nếu muốn bỏ hẳn Service Account khỏi toàn bộ ứng dụng, cần làm thêm một đợt chuyển các API tìm kiếm, xem trước và xuất dữ liệu sang Apps Script; đó là phạm vi rộng hơn phương án B hiện tại.
 
-- Đây là mã nguồn khung triển khai; cần cấu hình đúng Service Account, quyền chia sẻ, ID và tên tab trước khi chạy. Vì bỏ đăng nhập, website không có danh tính người tải lên. Nên cân nhắc chỉ chia sẻ URL trong phạm vi cơ quan hoặc thêm biện pháp bảo vệ như Cloudflare Turnstile, giới hạn tần suất và hàng chờ duyệt nếu cần chống spam.
-- Upload dùng Google Drive resumable upload trực tiếp từ trình duyệt để tránh giới hạn body của Vercel Functions. Nếu trình duyệt hoặc chính sách mạng chặn CORS tới Google Drive, cần chuyển sang cơ chế upload qua dịch vụ trung gian hỗ trợ resumable upload.
-- Chức năng preview proxy không công khai link Drive trên giao diện xem; tuy nhiên API preview là endpoint công khai theo file ID. Chỉ đưa lên thư mục các văn bản được phép công khai. Nếu tài liệu nội bộ/hạn chế truy cập, cần bổ sung phân quyền người xem.
-- Vercel Function có giới hạn thời gian và giới hạn phản hồi; danh mục rất lớn có thể cần phân trang hoặc xuất bất đồng bộ.
+## 7. Bảo mật và giới hạn
+
+- Upload đang công khai cho bất kỳ ai truy cập website. Không đưa tài liệu mật/nội bộ lên thư mục này nếu chưa có xác thực.
+- Web App chạy bằng quyền của chủ sở hữu; người dùng website có thể yêu cầu tạo file trong thư mục. Chỉ triển khai `Anyone` nếu bạn chấp nhận rủi ro upload công khai.
+- Giới hạn mặc định 10 MB/file. Apps Script có giới hạn quota/thời gian thực thi; không coi đây là giải pháp tải file dung lượng lớn hoặc tải hàng loạt không giới hạn.
+- Nên giới hạn quyền truy cập website, bổ sung xác thực/chống spam hoặc quy trình duyệt file nếu dùng chính thức.
+- Không đưa khóa JSON, private key hoặc Base64 Service Account lên GitHub.
