@@ -1,4 +1,4 @@
-const { clients } = require('../lib/google');
+const { clients, getDriveFolderId } = require('../lib/google');
 const { parseFilename, requireMethod } = require('../lib/common');
 
 module.exports = async (req, res) => {
@@ -16,8 +16,8 @@ module.exports = async (req, res) => {
     const actualMime = allowedByExt[ext];
     if (mimeType !== actualMime && mimeType !== 'application/octet-stream') return res.status(400).json({ success:false, message:'Định dạng file không khớp với phần mở rộng.' });
     const info = parseFilename(name);
-    const folderId = process.env.GOOGLE_DRIVE_FOLDER_ID;
-    if (!folderId) throw new Error('Thiếu GOOGLE_DRIVE_FOLDER_ID.');
+    const folderId = getDriveFolderId();
+    if (!folderId) throw new Error('Chưa cấu hình thư mục Google Drive đích.');
     const { auth } = await clients();
     const token = (await auth.getAccessToken()).token;
     const response = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true&fields=id,name,mimeType,size,webViewLink', {
