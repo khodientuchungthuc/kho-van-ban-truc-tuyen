@@ -1,6 +1,6 @@
 # Hệ thống tra cứu và quản lý văn bản
 
-Ứng dụng Vercel + GitHub + Google Drive + Google Sheets. Giao diện tìm kiếm công khai; tải file lên được bảo vệ bằng mật khẩu quản trị.
+Ứng dụng Vercel + GitHub + Google Drive + Google Sheets. Giao diện tra cứu và tải file lên đều công khai; không yêu cầu đăng nhập.
 
 ## 1. Chuẩn bị Google
 
@@ -19,8 +19,6 @@ Tạo các biến sau trong Project Settings → Environment Variables:
 - `GOOGLE_DRIVE_FOLDER_ID`: ID thư mục Drive.
 - `GOOGLE_SPREADSHEET_ID`: ID Google Sheets.
 - `GOOGLE_SHEET_NAME`: tên tab trong bảng tính; để trống sẽ dùng tab đầu tiên (nếu tab đầu tiên không tên `Sheet1`, hãy điền đúng tên tab).
-- `UPLOAD_PASSWORD`: mật khẩu quản trị tải file.
-- `SESSION_SECRET`: chuỗi bí mật ngẫu nhiên dài, khác mật khẩu quản trị.
 - `MAX_UPLOAD_BYTES`: tùy chọn, mặc định 26214400 (25 MB).
 
 Trên Windows PowerShell, mã hóa JSON thành Base64:
@@ -47,13 +45,13 @@ Cột G `FILE_ID` được bổ sung để website xem nội dung trực tiếp.
 ## 5. Cách sử dụng
 
 - Tra cứu: công khai, nhập một hoặc nhiều từ khóa. Hệ thống bỏ dấu, không phân biệt hoa thường và yêu cầu mọi từ khóa nhập vào đều xuất hiện trong phần số hiệu/loại/trích yếu (không cần liền nhau hoặc đúng thứ tự).
-- Tải file: khu vực tải lên hiển thị ngay trên trang. Kéo/thả file vào khung tải lên sẽ tự động bắt đầu tải nếu đã đăng nhập quản trị; nếu chưa đăng nhập, website yêu cầu đăng nhập rồi tự tiếp tục tải. Có thể nhấn “CHỌN FILE TẢI LÊN” để chọn file thủ công. Hệ thống tạo phiên tải trực tiếp lên Drive, sau đó ghi dòng dữ liệu vào Sheets.
+- Tải file: không cần đăng nhập. Kéo/thả file vào khung tải lên để bắt đầu hoặc nhấn “CHỌN FILE TẢI LÊN” rồi nhấn nút tải. Hệ thống chỉ nhận PDF, DOC, DOCX; kiểm tra cấu trúc tên file, giới hạn dung lượng, tải vào đúng thư mục Drive đã cấu hình, sau đó đọc lại tên file từ Drive để tạo dòng danh mục trong Sheets. Bất kỳ ai truy cập website đều có thể gửi file lên, vì vậy chỉ dùng khi chấp nhận upload công khai.
 - Xem trực tiếp: PDF hiển thị trong khung xem trước trên website thông qua API proxy. DOC/DOCX vẫn lưu được; trình duyệt có thể không hiển thị trực tiếp các định dạng này.
 - Kết xuất: nút Excel đọc dữ liệu trực tiếp từ Google Sheets.
 
 ## Lưu ý triển khai
 
-- Đây là mã nguồn khung triển khai; cần cấu hình đúng Service Account, quyền chia sẻ, ID và tên tab trước khi chạy.
+- Đây là mã nguồn khung triển khai; cần cấu hình đúng Service Account, quyền chia sẻ, ID và tên tab trước khi chạy. Vì bỏ đăng nhập, website không có danh tính người tải lên. Nên cân nhắc chỉ chia sẻ URL trong phạm vi cơ quan hoặc thêm biện pháp bảo vệ như Cloudflare Turnstile, giới hạn tần suất và hàng chờ duyệt nếu cần chống spam.
 - Upload dùng Google Drive resumable upload trực tiếp từ trình duyệt để tránh giới hạn body của Vercel Functions. Nếu trình duyệt hoặc chính sách mạng chặn CORS tới Google Drive, cần chuyển sang cơ chế upload qua dịch vụ trung gian hỗ trợ resumable upload.
 - Chức năng preview proxy không công khai link Drive trên giao diện xem; tuy nhiên API preview là endpoint công khai theo file ID. Chỉ đưa lên thư mục các văn bản được phép công khai. Nếu tài liệu nội bộ/hạn chế truy cập, cần bổ sung phân quyền người xem.
 - Vercel Function có giới hạn thời gian và giới hạn phản hồi; danh mục rất lớn có thể cần phân trang hoặc xuất bất đồng bộ.

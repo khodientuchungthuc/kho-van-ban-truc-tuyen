@@ -1,14 +1,17 @@
 const { clients, ensureHeaders, sheetRange } = require('../lib/google');
-const { isAuthenticated, requireMethod } = require('../lib/common');
+const { requireMethod, parseFilename } = require('../lib/common');
 module.exports = async (req, res) => {
   if (!requireMethod(req, res, 'POST')) return;
-  if (!isAuthenticated(req)) return res.status(401).json({ success:false, message:'Phiên đăng nhập đã hết hạn.' });
   try {
-    const { fileId, name, info } = req.body || {};
-    if (!fileId || !name || !info?.summary) return res.status(400).json({ success:false, message:'Thiếu dữ liệu file để cập nhật danh mục.' });
+    const { fileId } = req.body || {};
+    if (!fileId) return res.status(400).json({ success:false, message:'Thiếu mã file để cập nhật danh mục.' });
     const { drive, sheets } = await clients();
-    const file = await drive.files.get({ fileId, fields:'id,name,mimeType,webViewLink,trashed', supportsAllDrives:true });
+    const file = await drive.files.get({ fileId, fields:'id,name,mimeType,webViewLink,trashed,parents', supportsAllDrives:true });
     if (file.data.trashed) throw new Error('File đã bị xóa khỏi Drive.');
+    const folderId = process.env.GOOGLE_DRIVE_FOLDER_ID;
+    if (!folderId || !(file.data.parents || []).includes(folderId)) throw new Error('File không nằm trong thư mục Drive được cấu hình.');
+    if (!['application/pdf','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document'].includes(file.data.mimeType)) throw new Error('Định dạng file không được hỗ trợ.');
+    const info = parseFilename(file.data.name);
     await ensureHeaders(sheets);
     const spreadsheetId = process.env.GOOGLE_SPREADSHEET_ID;
     const range = await sheetRange(sheets);
