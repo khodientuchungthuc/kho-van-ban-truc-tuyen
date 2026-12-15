@@ -8,7 +8,7 @@
 2. Tạo Service Account và tải khóa JSON.
 3. Chia sẻ thư mục Drive đích với email `client_email` của Service Account, quyền **Editor**.
 4. Chia sẻ Google Spreadsheet với cùng email, quyền **Editor**.
-5. Giữ nguyên hai ID hiện có trong `.env.example` nếu đó đúng là thư mục và bảng tính muốn sử dụng. Có thể thay ID trong biến môi trường Vercel.
+5. Ứng dụng đã tích hợp sẵn ID thư mục Drive mặc định `1PsstzHr2IW6WwMuqYU470WUwsCDrJWof`; vì vậy có thể bỏ trống `GOOGLE_DRIVE_FOLDER_ID`. Nếu muốn dùng thư mục khác, khai báo biến này trên Vercel để ghi đè.
 6. Tên file phải theo cấu trúc `YY.MM.DD_MÃ LOẠI SỐ HIỆU_TRÍCH YẾU.pdf`, ví dụ `26.06.01_BM 09a_Báo cáo sơ bộ 6 tháng.pdf`.
 
 ## 2. Cấu hình Vercel Environment Variables
@@ -16,7 +16,7 @@
 Tạo các biến sau trong Project Settings → Environment Variables:
 
 - `GOOGLE_SERVICE_ACCOUNT_BASE64`: nội dung JSON khóa Service Account được mã hóa Base64 một dòng.
-- `GOOGLE_DRIVE_FOLDER_ID`: ID thư mục Drive.
+- `GOOGLE_DRIVE_FOLDER_ID`: ID thư mục Drive (không bắt buộc nếu dùng thư mục mặc định đã tích hợp trong mã nguồn).
 - `GOOGLE_SPREADSHEET_ID`: ID Google Sheets.
 - `GOOGLE_SHEET_NAME`: tên tab trong bảng tính; để trống sẽ dùng tab đầu tiên (nếu tab đầu tiên không tên `Sheet1`, hãy điền đúng tên tab).
 - `MAX_UPLOAD_BYTES`: tùy chọn, mặc định 26214400 (25 MB).
