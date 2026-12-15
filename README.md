@@ -1,3 +1,4 @@
+[README.md](https://github.com/user-attachments/files/36356327/README.md)
 # Hệ thống tra cứu và quản lý văn bản
 
 Ứng dụng Vercel + GitHub + Google Drive + Google Sheets. Giao diện tra cứu và tải file lên đều công khai; không yêu cầu đăng nhập.
